@@ -261,6 +261,27 @@
       color: #aaa;
       margin-top: 0.5rem;
     }
+    #score-area {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin-top: 0.5rem;
+    }
+    .reset-btn {
+      padding: 0.3rem 0.8rem;
+      font-size: 0.85rem;
+      background: transparent;
+      border: 1px solid #666;
+      color: #999;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .reset-btn:hover {
+      border-color: #e76f51;
+      color: #e76f51;
+    }
   </style>
 </head>
 <body>
@@ -281,7 +302,10 @@
   <div id="feedback"></div>
   <div id="quiz-nav"></div>
   <div class="quiz-buttons" id="quiz-buttons"></div>
-  <div id="score"></div>
+  <div id="score-area">
+    <div id="score"></div>
+    <button class="reset-btn" onclick="resetScore()">Zur\u00fccksetzen</button>
+  </div>
 </div>
 
 <script>
@@ -382,27 +406,28 @@
     });
   });
 
-  function togglePlay(name, btn) {
-    if (currentAudio && currentBtn === btn) {
-      currentAudio.pause();
-      currentAudio = null;
-      btn.textContent = "\u25b6 Abspielen";
-      btn.classList.remove("playing");
-      currentBtn = null;
-      return;
-    }
+  function stopLearnAudio() {
     if (currentAudio) {
       currentAudio.pause();
+      currentAudio = null;
+    }
+    if (currentBtn) {
       currentBtn.textContent = "\u25b6 Abspielen";
       currentBtn.classList.remove("playing");
+      currentBtn = null;
     }
+  }
+
+  function togglePlay(name, btn) {
+    if (currentAudio && currentBtn === btn) {
+      stopLearnAudio();
+      return;
+    }
+    stopLearnAudio();
     const audio = new Audio(name + ".mp3");
     audio.play();
     audio.onended = () => {
-      btn.textContent = "\u25b6 Abspielen";
-      btn.classList.remove("playing");
-      currentAudio = null;
-      currentBtn = null;
+      stopLearnAudio();
     };
     currentAudio = audio;
     currentBtn = btn;
@@ -419,9 +444,35 @@
   const quizNav = document.getElementById("quiz-nav");
   const scoreDiv = document.getElementById("score");
   let quizAudio = null;
-  let solved = 0;
-  let total = 0;
   let currentQuizType = null;
+
+  // Score aus localStorage laden
+  let solved = parseInt(localStorage.getItem("quiz_solved")) || 0;
+  let failed = parseInt(localStorage.getItem("quiz_failed")) || 0;
+  let total = parseInt(localStorage.getItem("quiz_total")) || 0;
+  updateScoreDisplay();
+
+  // Verlauf der letzten Fragen (als Key, z.B. "sound:Horn" oder "category:Oboe")
+  const recentQuestions = [];
+  const RECENT_LIMIT = 10;
+
+  function saveScore() {
+    localStorage.setItem("quiz_solved", solved);
+    localStorage.setItem("quiz_failed", failed);
+    localStorage.setItem("quiz_total", total);
+  }
+
+  function updateScoreDisplay() {
+    scoreDiv.textContent = solved + " richtig, " + failed + " falsch (von " + total + " Fragen)";
+  }
+
+  function resetScore() {
+    solved = 0;
+    failed = 0;
+    total = 0;
+    saveScore();
+    updateScoreDisplay();
+  }
 
   function showMode(mode) {
     document.getElementById("learn-mode").style.display = mode === "learn" ? "block" : "none";
@@ -429,8 +480,7 @@
     document.querySelectorAll(".mode-tabs button").forEach((b, i) => {
       b.classList.toggle("active", (mode === "learn" && i === 0) || (mode === "quiz" && i === 1));
     });
-    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
-    if (currentBtn) { currentBtn.textContent = "\u25b6 Abspielen"; currentBtn.classList.remove("playing"); currentBtn = null; }
+    stopLearnAudio();
     stopQuizAudio();
     feedbackDiv.textContent = "";
     feedbackDiv.className = "";
@@ -441,6 +491,16 @@
 
   function stopQuizAudio() {
     if (quizAudio) { quizAudio.pause(); quizAudio = null; }
+  }
+
+  function pickAvoidingRecent(pool, keyFn) {
+    const available = pool.filter(item => !recentQuestions.includes(keyFn(item)));
+    const source = available.length > 0 ? available : pool;
+    const pick = source[Math.floor(Math.random() * source.length)];
+    const key = keyFn(pick);
+    recentQuestions.push(key);
+    if (recentQuestions.length > RECENT_LIMIT) recentQuestions.shift();
+    return pick;
   }
 
   function nextQuizRound() {
@@ -463,8 +523,9 @@
   function startSoundQuiz() {
     currentQuizType = "sound";
     quizQuestion.textContent = "Welches Instrument h\u00f6rst du?";
-    const pick = quizInstruments[Math.floor(Math.random() * quizInstruments.length)];
+    const pick = pickAvoidingRecent(quizInstruments, i => "sound:" + i.name);
     const correctName = pick.name;
+    let answered = false;
 
     quizAudio = new Audio(correctName + ".mp3");
     quizAudio.loop = true;
@@ -476,35 +537,35 @@
       const btn = document.createElement("button");
       btn.className = "quiz-btn";
       btn.textContent = inst.display;
-      btn.onclick = () => handleSoundAnswer(inst.name, correctName, btn);
+      btn.onclick = () => {
+        if (inst.name === correctName) {
+          if (!answered) { total++; solved++; answered = true; saveScore(); }
+          btn.classList.add("correct");
+          feedbackDiv.textContent = "Richtig!";
+          feedbackDiv.className = "success";
+          stopQuizAudio();
+          document.querySelectorAll(".quiz-btn").forEach(b => b.disabled = true);
+          updateScoreDisplay();
+          showNextButton();
+        } else {
+          if (!answered) { total++; failed++; answered = true; saveScore(); }
+          feedbackDiv.textContent = "Probier\u2019s nochmal!";
+          feedbackDiv.className = "fail";
+          btn.classList.add("wrong");
+          btn.disabled = true;
+          updateScoreDisplay();
+          showRetryButton();
+        }
+      };
       quizButtonsDiv.appendChild(btn);
     });
-  }
-
-  function handleSoundAnswer(chosen, correct, btn) {
-    if (chosen === correct) {
-      total++;
-      solved++;
-      btn.classList.add("correct");
-      feedbackDiv.textContent = "Richtig!";
-      feedbackDiv.className = "success";
-      stopQuizAudio();
-      document.querySelectorAll(".quiz-btn").forEach(b => b.disabled = true);
-      scoreDiv.textContent = solved + " von " + total + " richtig";
-      showNextButton();
-    } else {
-      feedbackDiv.textContent = "Probier\u2019s nochmal!";
-      feedbackDiv.className = "fail";
-      btn.classList.add("wrong");
-      btn.disabled = true;
-      showRetryButton();
-    }
   }
 
   // --- Typ 2: Kategorie erkennen ---
   function startCategoryQuiz() {
     currentQuizType = "category";
-    const pick = allInstruments[Math.floor(Math.random() * allInstruments.length)];
+    const pick = pickAvoidingRecent(allInstruments, i => "cat:" + i.name);
+    let answered = false;
 
     quizQuestion.textContent = "Welche Tonerzeugung hat dieses Instrument?";
 
@@ -527,28 +588,27 @@
       const btn = document.createElement("button");
       btn.className = "quiz-btn";
       btn.textContent = cat;
-      btn.onclick = () => handleCategoryAnswer(cat, pick.category, btn);
+      btn.onclick = () => {
+        if (cat === pick.category) {
+          if (!answered) { total++; solved++; answered = true; saveScore(); }
+          btn.classList.add("correct");
+          feedbackDiv.textContent = "Richtig!";
+          feedbackDiv.className = "success";
+          document.querySelectorAll(".quiz-btn").forEach(b => b.disabled = true);
+          updateScoreDisplay();
+          showNextButton();
+        } else {
+          if (!answered) { total++; failed++; answered = true; saveScore(); }
+          feedbackDiv.textContent = "Probier\u2019s nochmal!";
+          feedbackDiv.className = "fail";
+          btn.classList.add("wrong");
+          btn.disabled = true;
+          updateScoreDisplay();
+          showRetryButton();
+        }
+      };
       quizButtonsDiv.appendChild(btn);
     });
-  }
-
-  function handleCategoryAnswer(chosen, correct, btn) {
-    if (chosen === correct) {
-      total++;
-      solved++;
-      btn.classList.add("correct");
-      feedbackDiv.textContent = "Richtig!";
-      feedbackDiv.className = "success";
-      document.querySelectorAll(".quiz-btn").forEach(b => b.disabled = true);
-      scoreDiv.textContent = solved + " von " + total + " richtig";
-      showNextButton();
-    } else {
-      feedbackDiv.textContent = "Probier\u2019s nochmal!";
-      feedbackDiv.className = "fail";
-      btn.classList.add("wrong");
-      btn.disabled = true;
-      showRetryButton();
-    }
   }
 
   // --- Navigation ---
@@ -563,22 +623,6 @@
 
   function showRetryButton() {
     quizNav.innerHTML = "";
-    const btn = document.createElement("button");
-    btn.className = "nav-btn retry";
-    btn.textContent = "Nochmal";
-    btn.onclick = () => {
-      if (currentQuizType === "sound") {
-        // Audio läuft bereits im Loop weiter
-        feedbackDiv.textContent = "";
-        feedbackDiv.className = "";
-        quizNav.innerHTML = "";
-      } else {
-        feedbackDiv.textContent = "";
-        feedbackDiv.className = "";
-        quizNav.innerHTML = "";
-      }
-    };
-    quizNav.appendChild(btn);
   }
 </script>
 
