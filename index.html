@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blasinstrumente lernen</title>
+  <style>
+    html {
+      scrollbar-gutter: stable;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 1.5rem;
+      color: #e9c46a;
+    }
+    .mode-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 2rem;
+    }
+    .mode-tabs button {
+      padding: 0.7rem 1.5rem;
+      border: 2px solid #e9c46a;
+      background: transparent;
+      color: #e9c46a;
+      font-size: 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-tabs button.active {
+      background: #e9c46a;
+      color: #1a1a2e;
+      font-weight: bold;
+    }
+    .mode-tabs button:hover:not(.active) {
+      background: rgba(233, 196, 106, 0.15);
+    }
+
+    /* Lernmodus */
+    #learn-mode {
+      width: 100%;
+      max-width: 700px;
+    }
+    .group-heading {
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #e9c46a;
+      margin: 1.5rem 0 0.6rem 0;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid #333;
+    }
+    .group-heading:first-child {
+      margin-top: 0;
+    }
+    .instrument-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      background: #16213e;
+      padding: 0.8rem 1.2rem;
+      border-radius: 10px;
+      margin-bottom: 0.6rem;
+    }
+    .instrument-img {
+      width: 80px;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+    .instrument-name {
+      font-size: 1.1rem;
+      font-weight: 500;
+      flex: 1;
+    }
+    .missing-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      background: #e76f51;
+      color: white;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      margin-left: 0.5rem;
+      vertical-align: middle;
+    }
+    .img-placeholder {
+      width: 80px;
+      height: 80px;
+      background: #2a2a4a;
+      border-radius: 8px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #666;
+      font-size: 0.7rem;
+    }
+    .play-btn {
+      padding: 0.5rem 1.2rem;
+      background: #2a9d8f;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .play-btn:hover {
+      background: #21867a;
+    }
+    .play-btn.playing {
+      background: #e76f51;
+    }
+    .play-btn:disabled {
+      background: #555;
+      cursor: default;
+    }
+
+    /* Abfragemodus */
+    #quiz-mode {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+      text-align: center;
+    }
+    #start-quiz {
+      padding: 0.8rem 2rem;
+      font-size: 1.1rem;
+      background: #e9c46a;
+      color: #1a1a2e;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-bottom: 1.5rem;
+      transition: background 0.2s;
+    }
+    #start-quiz:hover {
+      background: #f4d58d;
+    }
+    #quiz-question {
+      font-size: 1.1rem;
+      margin-bottom: 1rem;
+      min-height: 1.5rem;
+      color: #ccc;
+    }
+    #quiz-instrument-display {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    #quiz-instrument-display img {
+      width: 120px;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 10px;
+    }
+    #quiz-instrument-display .instrument-label {
+      font-size: 1.3rem;
+      font-weight: bold;
+      color: #e9c46a;
+    }
+    .quiz-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.7rem;
+      margin-bottom: 1rem;
+    }
+    .quiz-buttons.category-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .quiz-btn {
+      padding: 0.8rem 0.5rem;
+      font-size: 1rem;
+      border: 2px solid #444;
+      background: #16213e;
+      color: #e0e0e0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .quiz-btn:hover:not(:disabled) {
+      border-color: #e9c46a;
+      background: #1f2f50;
+    }
+    .quiz-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .quiz-btn.correct {
+      background: #2a9d8f;
+      border-color: #2a9d8f;
+      color: white;
+      opacity: 1;
+    }
+    .quiz-btn.wrong {
+      background: #e76f51;
+      border-color: #e76f51;
+      color: white;
+    }
+    #feedback {
+      font-size: 1.4rem;
+      font-weight: bold;
+      min-height: 2rem;
+      margin-bottom: 0.5rem;
+    }
+    #feedback.success {
+      color: #2a9d8f;
+    }
+    #feedback.fail {
+      color: #e76f51;
+    }
+    #quiz-nav {
+      margin-bottom: 0.5rem;
+      min-height: 2.5rem;
+    }
+    .nav-btn {
+      padding: 0.6rem 1.8rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    .nav-btn.next {
+      background: #2a9d8f;
+      color: white;
+    }
+    .nav-btn.next:hover {
+      background: #21867a;
+    }
+    .nav-btn.retry {
+      background: #e76f51;
+      color: white;
+    }
+    .nav-btn.retry:hover {
+      background: #c45a3f;
+    }
+    #score {
+      font-size: 1rem;
+      color: #aaa;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Blasinstrumente</h1>
+
+<div class="mode-tabs">
+  <button class="active" onclick="showMode('learn')">Lernen</button>
+  <button onclick="showMode('quiz')">Abfrage</button>
+</div>
+
+<div id="learn-mode"></div>
+
+<div id="quiz-mode">
+  <button id="start-quiz" onclick="nextQuizRound()">Start</button>
+  <div id="quiz-question"></div>
+  <div id="quiz-instrument-display"></div>
+  <div id="feedback"></div>
+  <div id="quiz-nav"></div>
+  <div class="quiz-buttons" id="quiz-buttons"></div>
+  <div id="score"></div>
+</div>
+
+<script>
+  const categories = [
+    {
+      label: "Anblasloch (Labium)",
+      instruments: [
+        { name: "Blockfloete", display: "Blockfl\u00f6te", hasImage: true, hasAudio: true },
+        { name: "Querfloete",  display: "Querfl\u00f6te",  hasImage: true, hasAudio: true },
+      ]
+    },
+    {
+      label: "Einfaches Blatt",
+      instruments: [
+        { name: "Klarinette",   display: "Klarinette",   hasImage: true, hasAudio: true },
+        { name: "Saxophon", display: "Saxophon", hasImage: true, hasAudio: true },
+      ]
+    },
+    {
+      label: "Doppelblatt (Doppelrohrblatt)",
+      instruments: [
+        { name: "Fagott", display: "Fagott", hasImage: true, hasAudio: true },
+        { name: "Oboe",   display: "Oboe",   hasImage: true, hasAudio: true },
+      ]
+    },
+    {
+      label: "Kesselmundst\u00fcck",
+      instruments: [
+        { name: "Horn",     display: "Horn",     hasImage: true, hasAudio: true },
+        { name: "Posaune",  display: "Posaune",  hasImage: true, hasAudio: true },
+        { name: "Trompete", display: "Trompete", hasImage: true, hasAudio: true },
+        { name: "Tuba",     display: "Tuba",     hasImage: true, hasAudio: true },
+      ]
+    },
+  ];
+
+  const allInstruments = categories.flatMap(c =>
+    c.instruments.map(i => ({ ...i, category: c.label }))
+  );
+  const categoryLabels = categories.map(c => c.label);
+
+  // --- Lernmodus ---
+  const learnDiv = document.getElementById("learn-mode");
+  let currentAudio = null;
+  let currentBtn = null;
+
+  categories.forEach(cat => {
+    const heading = document.createElement("div");
+    heading.className = "group-heading";
+    heading.textContent = cat.label;
+    learnDiv.appendChild(heading);
+
+    cat.instruments.forEach(inst => {
+      const row = document.createElement("div");
+      row.className = "instrument-row";
+
+      if (inst.hasImage) {
+        const img = document.createElement("img");
+        img.className = "instrument-img";
+        img.src = inst.name + ".jpg";
+        img.alt = inst.display;
+        row.appendChild(img);
+      } else {
+        const ph = document.createElement("div");
+        ph.className = "img-placeholder";
+        ph.textContent = "Kein Bild";
+        row.appendChild(ph);
+      }
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "instrument-name";
+      nameEl.textContent = inst.display;
+      if (!inst.hasImage) {
+        const badge = document.createElement("span");
+        badge.className = "missing-badge";
+        badge.textContent = "Bild fehlt";
+        nameEl.appendChild(badge);
+      }
+      if (!inst.hasAudio) {
+        const badge = document.createElement("span");
+        badge.className = "missing-badge";
+        badge.textContent = "Sample fehlt";
+        nameEl.appendChild(badge);
+      }
+      row.appendChild(nameEl);
+
+      const btn = document.createElement("button");
+      btn.className = "play-btn";
+      if (inst.hasAudio) {
+        btn.textContent = "\u25b6 Abspielen";
+        btn.onclick = () => togglePlay(inst.name, btn);
+      } else {
+        btn.textContent = "\u2014";
+        btn.disabled = true;
+      }
+      row.appendChild(btn);
+      learnDiv.appendChild(row);
+    });
+  });
+
+  function togglePlay(name, btn) {
+    if (currentAudio && currentBtn === btn) {
+      currentAudio.pause();
+      currentAudio = null;
+      btn.textContent = "\u25b6 Abspielen";
+      btn.classList.remove("playing");
+      currentBtn = null;
+      return;
+    }
+    if (currentAudio) {
+      currentAudio.pause();
+      currentBtn.textContent = "\u25b6 Abspielen";
+      currentBtn.classList.remove("playing");
+    }
+    const audio = new Audio(name + ".mp3");
+    audio.play();
+    audio.onended = () => {
+      btn.textContent = "\u25b6 Abspielen";
+      btn.classList.remove("playing");
+      currentAudio = null;
+      currentBtn = null;
+    };
+    currentAudio = audio;
+    currentBtn = btn;
+    btn.textContent = "\u23f9 Stopp";
+    btn.classList.add("playing");
+  }
+
+  // --- Abfragemodus ---
+  const quizInstruments = allInstruments.filter(i => i.hasAudio);
+  const quizButtonsDiv = document.getElementById("quiz-buttons");
+  const quizQuestion = document.getElementById("quiz-question");
+  const quizInstrumentDisplay = document.getElementById("quiz-instrument-display");
+  const feedbackDiv = document.getElementById("feedback");
+  const quizNav = document.getElementById("quiz-nav");
+  const scoreDiv = document.getElementById("score");
+  let quizAudio = null;
+  let solved = 0;
+  let total = 0;
+  let currentQuizType = null;
+
+  function showMode(mode) {
+    document.getElementById("learn-mode").style.display = mode === "learn" ? "block" : "none";
+    document.getElementById("quiz-mode").style.display = mode === "quiz" ? "block" : "none";
+    document.querySelectorAll(".mode-tabs button").forEach((b, i) => {
+      b.classList.toggle("active", (mode === "learn" && i === 0) || (mode === "quiz" && i === 1));
+    });
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    if (currentBtn) { currentBtn.textContent = "\u25b6 Abspielen"; currentBtn.classList.remove("playing"); currentBtn = null; }
+    stopQuizAudio();
+    feedbackDiv.textContent = "";
+    feedbackDiv.className = "";
+    quizNav.innerHTML = "";
+    quizQuestion.textContent = "";
+    quizInstrumentDisplay.style.display = "none";
+  }
+
+  function stopQuizAudio() {
+    if (quizAudio) { quizAudio.pause(); quizAudio = null; }
+  }
+
+  function nextQuizRound() {
+    document.getElementById("start-quiz").style.display = "none";
+    stopQuizAudio();
+    feedbackDiv.textContent = "";
+    feedbackDiv.className = "";
+    quizNav.innerHTML = "";
+    quizInstrumentDisplay.style.display = "none";
+    quizButtonsDiv.className = "quiz-buttons";
+
+    if (Math.random() < 0.5) {
+      startSoundQuiz();
+    } else {
+      startCategoryQuiz();
+    }
+  }
+
+  // --- Typ 1: Klang erkennen ---
+  function startSoundQuiz() {
+    currentQuizType = "sound";
+    quizQuestion.textContent = "Welches Instrument h\u00f6rst du?";
+    const pick = quizInstruments[Math.floor(Math.random() * quizInstruments.length)];
+    const correctName = pick.name;
+
+    quizAudio = new Audio(correctName + ".mp3");
+    quizAudio.loop = true;
+    quizAudio.play();
+
+    quizButtonsDiv.innerHTML = "";
+    quizButtonsDiv.className = "quiz-buttons";
+    quizInstruments.forEach(inst => {
+      const btn = document.createElement("button");
+      btn.className = "quiz-btn";
+      btn.textContent = inst.display;
+      btn.onclick = () => handleSoundAnswer(inst.name, correctName, btn);
+      quizButtonsDiv.appendChild(btn);
+    });
+  }
+
+  function handleSoundAnswer(chosen, correct, btn) {
+    if (chosen === correct) {
+      total++;
+      solved++;
+      btn.classList.add("correct");
+      feedbackDiv.textContent = "Richtig!";
+      feedbackDiv.className = "success";
+      stopQuizAudio();
+      document.querySelectorAll(".quiz-btn").forEach(b => b.disabled = true);
+      scoreDiv.textContent = solved + " von " + total + " richtig";
+      showNextButton();
+    } else {
+      feedbackDiv.textContent = "Probier\u2019s nochmal!";
+      feedbackDiv.className = "fail";
+      btn.classList.add("wrong");
+      btn.disabled = true;
+      showRetryButton();
+    }
+  }
+
+  // --- Typ 2: Kategorie erkennen ---
+  function startCategoryQuiz() {
+    currentQuizType = "category";
+    const pick = allInstruments[Math.floor(Math.random() * allInstruments.length)];
+
+    quizQuestion.textContent = "Welche Tonerzeugung hat dieses Instrument?";
+
+    quizInstrumentDisplay.innerHTML = "";
+    if (pick.hasImage) {
+      const img = document.createElement("img");
+      img.src = pick.name + ".jpg";
+      img.alt = pick.display;
+      quizInstrumentDisplay.appendChild(img);
+    }
+    const label = document.createElement("div");
+    label.className = "instrument-label";
+    label.textContent = pick.display;
+    quizInstrumentDisplay.appendChild(label);
+    quizInstrumentDisplay.style.display = "flex";
+
+    quizButtonsDiv.innerHTML = "";
+    quizButtonsDiv.className = "quiz-buttons category-grid";
+    categoryLabels.forEach(cat => {
+      const btn = document.createElement("button");
+      btn.className = "quiz-btn";
+      btn.textContent = cat;
+      btn.onclick = () => handleCategoryAnswer(cat, pick.category, btn);
+      quizButtonsDiv.appendChild(btn);
+    });
+  }
+
+  function handleCategoryAnswer(chosen, correct, btn) {
+    if (chosen === correct) {
+      total++;
+      solved++;
+      btn.classList.add("correct");
+      feedbackDiv.textContent = "Richtig!";
+      feedbackDiv.className = "success";
+      document.querySelectorAll(".quiz-btn").forEach(b => b.disabled = true);
+      scoreDiv.textContent = solved + " von " + total + " richtig";
+      showNextButton();
+    } else {
+      feedbackDiv.textContent = "Probier\u2019s nochmal!";
+      feedbackDiv.className = "fail";
+      btn.classList.add("wrong");
+      btn.disabled = true;
+      showRetryButton();
+    }
+  }
+
+  // --- Navigation ---
+  function showNextButton() {
+    quizNav.innerHTML = "";
+    const btn = document.createElement("button");
+    btn.className = "nav-btn next";
+    btn.textContent = "Weiter \u25b6";
+    btn.onclick = nextQuizRound;
+    quizNav.appendChild(btn);
+  }
+
+  function showRetryButton() {
+    quizNav.innerHTML = "";
+    const btn = document.createElement("button");
+    btn.className = "nav-btn retry";
+    btn.textContent = "Nochmal";
+    btn.onclick = () => {
+      if (currentQuizType === "sound") {
+        // Audio läuft bereits im Loop weiter
+        feedbackDiv.textContent = "";
+        feedbackDiv.className = "";
+        quizNav.innerHTML = "";
+      } else {
+        feedbackDiv.textContent = "";
+        feedbackDiv.className = "";
+        quizNav.innerHTML = "";
+      }
+    };
+    quizNav.appendChild(btn);
+  }
+</script>
+
+</body>
+</html>
